@@ -215,5 +215,27 @@ function createScene(canvas){
     for(const type in pool)for(let j=used[type];j<pool[type].length;j++)pool[type][j].visible=false;
     renderer.render(scene,camera);
   }
-  return {draw,resize};
+  const studio=new T.Scene(),lens=new T.PerspectiveCamera(32,1,.1,20);
+  const keyLight=new T.DirectionalLight(0xfff2cf,2.15);
+  keyLight.position.set(-4,6,3);
+  studio.add(keyLight,new T.HemisphereLight(0xfffcff,0xffd3b2,1.96));
+  lens.position.set(0,1.55,4.85);lens.lookAt(0,1.08,0);
+  const podium=new T.Mesh(new T.CylinderGeometry(1.09,1.16,.14,56),new T.MeshLambertMaterial({color:0xffb523}));
+  podium.position.y=-.085;studio.add(podium);
+  const top=new T.Mesh(new T.CylinderGeometry(1.07,1.07,.035,56),new T.MeshLambertMaterial({color:0xfff2bb}));
+  top.position.y=-.008;studio.add(top);
+  function preview(rect,t,angle){
+    if(chicken.parent!==studio)studio.add(chicken);
+    chicken.position.set(0,0,0);chicken.rotation.set(0,Math.PI+angle,0);chicken.scale.setScalar(1);
+    cast.animate(t,{home:true,roll:null});
+    lens.aspect=rect.width/rect.height;lens.updateProjectionMatrix();
+    renderer.setViewport(rect.left,innerHeight-rect.bottom,rect.width,rect.height);
+    renderer.render(studio,lens);
+    renderer.setViewport(0,0,innerWidth,innerHeight);
+  }
+  function dress(id){
+    if(chicken.parent!==scene)scene.add(chicken);
+    cast.dress(id);
+  }
+  return {draw,resize,dress,preview};
 }

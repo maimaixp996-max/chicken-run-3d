@@ -299,6 +299,42 @@ function createCast() {
   oval(mess, mango, -.065, .251, -.533, .134, .13, .081, .293);
   oval(mess, 0xffec8a, -.104, .291, -.607, .034, .024, .011);
 
+  const clothes=[];
+  function outfit(id,hideComb=false){
+    const group=joint(bird);
+    group.wings=wings.map(wing=>joint(wing));
+    group.hideComb=hideComb;
+    clothes[id]=group;
+    return group;
+  }
+  function coat(node,color,topY){
+    const shell=egg.clone(),pos=shell.attributes.position;
+    // Trim a copy of the actual body at the neckline, leaving the wings free.
+    const indices=[],faces=shell.index.array;
+    for(let i=0;i<faces.length;i+=3){
+      if(Math.min(pos.getY(faces[i]),pos.getY(faces[i+1]),pos.getY(faces[i+2]))*.716<topY-.0001){
+        indices.push(faces[i],faces[i+1],faces[i+2]);
+      }
+    }
+    shell.setIndex(indices);
+    for(let i=0;i<pos.count;i++){
+      const y=pos.getY(i),cut=topY/.716;
+      if(y<=cut)continue;
+      const angle=(i%29)*PI/14,r=Math.sqrt(1-cut*cut);
+      pos.setXYZ(i,-cos(angle)*r*(1-.105*cut),cut,sin(angle)*r*(1-.06*cut)-.17*cut);
+    }
+    stamp(node,shell,color,0,0,0,.729,.739,.72);
+  }
+  const kit={T,stamp,oval,rim,stick,block,rod,point,sides,coat,outfit};
+  stageOutfits(kit);farmOutfits(kit);
+  function dress(id){
+    comb.visible=!clothes[id]?.hideComb;
+    clothes.forEach((part,i)=>{
+      part.visible=i===id;
+      for(const sleeve of part.wings)sleeve.visible=part.visible;
+    });
+  }
+  dress(0);
   for (const [node, batch] of batches) {
     const geometry = new T.BufferGeometry();
     geometry.setAttribute('position', new T.Float32BufferAttribute(batch.positions, 3));
@@ -369,5 +405,5 @@ function createCast() {
   }
 
   animate(0, { home: true });
-  return { chicken, farmer, animate };
+  return { chicken, farmer, animate, dress };
 }

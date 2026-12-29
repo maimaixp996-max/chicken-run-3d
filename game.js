@@ -4,15 +4,39 @@ const slots=document.querySelectorAll('.ammo svg'), meter=document.querySelector
 let mode='home',run,sound=true,best=0,touch,messageUntil=0;
 try { best=Number(localStorage.getItem('farm-score'))||0; sound=localStorage.getItem('farm-audio')!=='off'; } catch {}
 function save(key,value){try{localStorage.setItem('farm-'+key,value);}catch{}}
+const itemGuide={
+  mushroom:['蘑菇','每个加 10 分，沿着蘑菇换道。'],
+  egg:['鸡蛋','捡一枚就能向后发射，击退农场主。'],
+  basket:['竹篮','自动吸来邻道的蘑菇，持续 9 秒。'],
+  jet:['喷气背包','加速飞过障碍，持续 6.5 秒。'],
+  rainbow:['彩虹巨蛋','冲刺 5 秒，自动连发，不消耗鸡蛋！']
+};
+const discoveries=new Set();
+try{for(const key of (localStorage.getItem('farm-seen')||'').split(','))if(itemGuide[key])discoveries.add(key);}catch{}
+const guideCount=Object.keys(itemGuide).length,tip=$('discovery');
+let tipUntil=0;
+function introduceItem(){
+  if(run.time<tipUntil)return;
+  if(!tip.hidden)tip.hidden=true;
+  if(discoveries.size===guideCount)return;
+  for(const item of run.objects){
+    if(item.z-run.distance>run.speed*1.12)break;
+    const info=itemGuide[item.type];
+    if(!info||discoveries.has(item.type))continue;
+    tip.firstElementChild.textContent=info[0];tip.lastElementChild.textContent=info[1];
+    tip.dataset.item=item.type;tip.hidden=false;tipUntil=run.time+1.48;
+    discoveries.add(item.type);save('seen',[...discoveries].join(','));break;
+  }
+}
 function showSound(){
   audio.setEnabled(sound);
   $('sound').setAttribute('aria-pressed',String(sound));$('sound').setAttribute('aria-label',sound?'关闭音效':'开启音效');
 }
 function setMode(next){
   mode=next;document.body.dataset.mode=mode;touch=null;
-  const dialog=mode!=='play'&&mode!=='home';
+  const dialog=mode==='help'||mode==='pause'||mode==='over';
   $('overlay').hidden=!dialog;
-  audio.setTrack(mode==='help'?'home':mode);
+  audio.setTrack(mode==='help'||mode==='wardrobe'?'home':mode);
   $('metric').textContent=run?(run.practice?'试跑':''):'最佳';$('score').textContent=run?run.score:best;
   if(dialog){
     $('instructions').hidden=mode==='over';$('results').hidden=mode!=='over';$('home').hidden=mode==='help';
@@ -23,7 +47,7 @@ function setMode(next){
   draw();
 }
 function start(practice=false){
-  audio.unlock();run=new Run(eventFromRun,practice);messageUntil=0;setMode('play');updateHUD();
+  audio.unlock();run=new Run(eventFromRun,practice);messageUntil=tipUntil=0;setMode('play');updateHUD();
   audio.play('start');audio.play('cluck');
 }
 function home(){run=null;setMode('home');}
@@ -54,6 +78,7 @@ function eventFromRun(event){
 }
 function text(el,value){if(el.textContent!==value)el.textContent=value;}
 function updateHUD(){
+  introduceItem();
   text($('score'),String(run.score));$('chase').hidden=!run.chase;
   if(run.chase){text(gapText,Math.ceil(run.chase)+' 秒');meter.style.width=run.chase/chaseTime*100+'%';}
   text($('jet'),run.jet?'喷气背包 '+Math.ceil(run.jet)+' 秒':'');
@@ -79,7 +104,8 @@ $('fire').onpointerdown=e=>{if(e.button===0){e.preventDefault();fire();}};
 $('fire').onclick=e=>{if(e.detail===0)fire();};
 const bindings={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down',Space:'fire'};
 window.addEventListener('keydown',e=>{
-  if(e.altKey||e.ctrlKey||e.metaKey||e.repeat)return;
+  if(e.altKey||e.ctrlKey||e.metaKey||e.repeat||$('shareDialog').open)return;
+  if(mode==='wardrobe'){if(e.code==='Escape')wardrobe.close();return;}
   if(e.code==='Escape'||e.code==='KeyP'){
     if(mode==='play')setMode('pause');else if(mode==='pause')setMode('play');else if(mode==='help')home();
   }else if(mode==='home'&&['Enter','Space'].includes(e.code)&&e.target.tagName!=='BUTTON'){
@@ -103,15 +129,15 @@ canvas.onpointermove=swipe;canvas.onpointerup=e=>{swipe(e);if(touch?.id===e.poin
 canvas.onpointercancel=()=>{touch=null;};
  document.addEventListener('visibilitychange',()=>{
    if(document.hidden&&mode==='play')setMode('pause');
-   if(mode==='home'||mode==='help')audio.setTrack(document.hidden?'off':'home');
+   if(!run)audio.setTrack(document.hidden?'off':'home');
  });
 let last=performance.now(),clock=0;
-function draw(){world.draw(run,clock);}
+function draw(){if(mode==='wardrobe')wardrobe.draw(clock);else world.draw(run,clock);}
 function frame(now){
   const dt=clamp((now-last)/1000,0,.08);last=now;
-  if(mode==='home'){clock+=dt;draw();}
+  if(mode==='home'||mode==='wardrobe'){clock+=dt;draw();}
   if(mode==='play'){
-    let left=dt;
+    let left=dt*(tip.hidden?1:.58);
     while(left>0&&mode==='play'){
       const step=Math.min(left,1/60);run.tick(step);left-=step;
     }
@@ -119,7 +145,7 @@ function frame(now){
   }
   requestAnimationFrame(frame);
 }
-function layout(){world.resize();draw();}
+function layout(){world.resize();if(mode==='wardrobe')wardrobe.resize();draw();}
 window.addEventListener('resize',layout);
 showSound();world.resize();home();
 function unlockMenu(){if(sound&&mode==='home')audio.unlock();}

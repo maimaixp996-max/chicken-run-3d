@@ -28,6 +28,10 @@
   </header>
   <section id="intro">
     <div class="title"><h1><span>小</span><span>鸡</span><span>快</span><span>跑</span></h1><div>农场大逃亡</div></div>
+    <div class="extras">
+      <button id="closet"><svg viewBox="0 0 48 48"><path d="m16 5-13 8 6 12 5-3v20h20V22l5 3 6-12-13-8Q24 19 16 5Z" fill="#62e3fa" stroke="#502712" stroke-width="3.2" stroke-linejoin="round"/><path d="M16 5Q24 25 32 5M14 36h20" fill="none" stroke="white" stroke-width="3"/></svg>换装间</button>
+      <button id="share"><svg viewBox="0 0 48 48"><path d="M11 34Q12 15 28 14V5L45 21 28 35V25Q17 25 11 34Z" fill="#ffd641" stroke="#502712" stroke-width="3.2" stroke-linejoin="round"/><path d="M5 17V41H36V36" fill="none" stroke="#502712" stroke-width="4" stroke-linejoin="round"/></svg><span>分享得新装</span></button>
+    </div>
     <button class="primary" id="start"><svg><use href="#playIcon"/></svg>开始游戏</button>
     <div class="controls" id="guide">
       <span><kbd class="left"><svg><use href="#arrow"/></svg></kbd><kbd class="right"><svg><use href="#arrow"/></svg></kbd>换道</span>
@@ -43,7 +47,28 @@
     <div id="warning" hidden></div>
     <button id="fire" aria-label="发射鸡蛋"><div class="ammo"><svg><use href="#egg"/></svg><svg><use href="#egg"/></svg><svg><use href="#egg"/></svg></div><span id="ammoCount">发射 ×0</span><small>空格</small></button>
     <output id="notice"></output>
+    <aside id="discovery" hidden><b></b><span></span></aside>
   </section>
+  <section id="wardrobe" hidden aria-label="换装间">
+    <div class="mirror">
+      <h1 id="lookName"></h1>
+      <div id="modelView" aria-label="拖动旋转小鸡"></div>
+      <button id="turn">转身看看</button>
+    </div>
+    <div class="rack">
+      <div class="rackHeading"><h1>换装间</h1><span id="collection"></span></div>
+      <div id="outfits"></div>
+      <div id="outfitStatus" role="status"></div>
+      <div class="wardrobeActions"><button id="exitCloset">返回主页</button><button class="primary" id="wear"></button></div>
+    </div>
+  </section>
+  <dialog id="shareDialog" class="panel">
+    <h1>分享游戏</h1><p id="shareInfo"></p>
+    <input id="link" type="text" readonly aria-label="游戏链接">
+    <button class="primary" id="nativeShare">系统分享</button>
+    <button class="primary" id="copyLink">复制链接</button>
+    <button id="cancelShare">取消</button>
+  </dialog>
   <div id="overlay" hidden>
     <section class="panel" role="dialog" aria-modal="true" aria-labelledby="heading">
       <h1 id="heading"></h1>
@@ -64,11 +89,14 @@
   <script src="city.js"></script>
   <script src="farm.js"></script>
   <script src="props.js"></script>
+  <script src="stage-outfits.js"></script>
+  <script src="farm-outfits.js"></script>
   <script src="cast.js"></script>
   <script src="calls.js"></script>
   <script src="sound.js"></script>
   <script src="run.js"></script>
   <script src="scene.js"></script>
   <script src="game.js"></script>
+  <script src="wardrobe.js"></script>
 </body>
 </html>
