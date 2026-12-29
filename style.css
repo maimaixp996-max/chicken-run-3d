@@ -1,4 +1,4 @@
-@font-face{font-family:Farm;src:url(farm-font.woff2) format('woff2');font-weight:900;font-display:swap}
+@font-face{font-family:Farm;src:url(farm-font.woff2?v=wardrobe1) format('woff2');font-weight:900;font-display:swap}
 :root{--ink:#502712;--cream:#fffae2;--gold:#ffd72b;--pad:clamp(12px,3.2vmin,36px);font:900 18px/1.4 Farm,'Microsoft YaHei',sans-serif;color:var(--ink)}
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-tap-highlight-color:transparent}
 body{margin:0;overflow:hidden;background:linear-gradient(#38b8ff,#c8f4ff 40%,#fff3af 58%,#a1d438);height:100dvh}
