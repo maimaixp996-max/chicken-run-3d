@@ -38,17 +38,17 @@ function setMode(next){
   const dialog=mode==='help'||mode==='pause'||mode==='over';
   $('overlay').hidden=!dialog;
   audio.setTrack(mode==='help'||mode==='wardrobe'?'home':mode);
-  $('metric').textContent=run?(run.practice?'试跑':''):'最佳';$('score').textContent=run?run.score:best;
+  $('metric').textContent=run?'':'最佳';$('score').textContent=run?run.score:best;
   if(dialog){
     $('instructions').hidden=mode==='over';$('results').hidden=mode!=='over';$('home').hidden=mode==='help';
     $('heading').textContent={help:'玩法说明',pause:'游戏暂停',over:'被抓住了！'}[mode];
-    $('action').textContent={help:'返回主页',pause:'继续游戏',over:run?.practice?'再试一次':'再来一次'}[mode];
+    $('action').textContent={help:'返回主页',pause:'继续游戏',over:'再来一次'}[mode];
     $('action').focus({preventScroll:true});
   }else document.activeElement.blur();
   draw();
 }
-function start(practice=false){
-  audio.unlock();run=new Run(eventFromRun,practice);messageUntil=tipUntil=tickCredit=0;setMode('play');updateHUD();
+function start(){
+  audio.unlock();run=new Run(eventFromRun);messageUntil=tipUntil=tickCredit=0;setMode('play');updateHUD();
   audio.play('start');audio.play('cluck');
 }
 function home(){run=null;setMode('home');}
@@ -68,10 +68,10 @@ function eventFromRun(event){
     case 'jet':notice('喷气背包！');break;
     case 'basket':notice('竹篮吸蘑菇！');break;
     case 'caught':{
-      audio.play('scold');const record=!run.practice&&run.score>best;
+      audio.play('scold');const record=run.score>best;
       if(record){best=run.score;save('score',best);}
       document.querySelector('#results b').textContent=`${run.score} 分`;
-      const result=run.practice?'公路试跑':record?'新纪录！':'最佳 '+best+' 分';
+      const result=record?'新纪录！':'最佳 '+best+' 分';
       document.querySelector('#results p').textContent=`${result} · ${Math.floor(run.distance)} 米 · 击退 ${run.hits} 次`;
       setMode('over');break;
     }
@@ -93,13 +93,13 @@ function updateHUD(){
   slots.forEach((slot,i)=>slot.classList.toggle('full',i<run.eggs));
   if(run.time>=messageUntil)text($('notice'),'');
 }
-$('start').onclick=()=>start();$('practice').onclick=()=>start(true);$('home').onclick=home;
+$('start').onclick=start;$('home').onclick=home;
 function pause(){
   advanceGame(performance.now());
   if(mode==='play')setMode('pause');
 }
 $('help').onclick=()=>setMode('help');$('pause').onclick=pause;
-$('action').onclick=()=>mode==='over'?start(run.practice):mode==='pause'?setMode('play'):home();
+$('action').onclick=()=>mode==='over'?start():mode==='pause'?setMode('play'):home();
 $('sound').onclick=()=>{sound=!sound;save('audio',sound?'on':'off');showSound();if(sound){audio.unlock();audio.play('cluck');}$('sound').blur();};
 function control(action){
   if(mode!=='play')return;

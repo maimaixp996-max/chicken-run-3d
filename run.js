@@ -10,8 +10,8 @@ function distanceTo(o,travel){return (o.z-travel)*(vehicle(o.type)?1+tractorSpee
 // Cross traffic reaches the centre of the zebra crossing as the player does.
 function laneAt(o,d){return o.type==='crossing'?o.side*clamp(d/10,-2.6,2.6):o.lane;}
 class Run {
-  constructor(event,practice=false){
-    this.event=event;this.practice=practice;
+  constructor(event){
+    this.event=event;
     this.distance=this.time=this.score=this.mushrooms=this.eggs=this.hits=0;
     this.x=this.lane=this.jump=this.roll=this.stumble=0;
     this.chase=this.farmerLane=this.splat=this.shot=this.retreat=0;
@@ -20,14 +20,10 @@ class Run {
     this.nextEgg=1;this.nextRainbow=12;this.lastRainbow=0;
     this.highwayStart=Infinity;this.cityEdge=Infinity;this.nextCrossing=Infinity;this.crossing=null;
     this.objects=[];this.passed=[];this.row=0;this.next=24;this.route=0;
-    if(practice){
-      this.highwayStart=-108;this.cityEdge=-Infinity;
-      this.row=4;this.nextCrossing=this.row;this.next=62;
-    }
     this.populate();
   }
   get height(){return this.altitude+2.25*Math.sin(Math.PI*this.jump/jumpTime);}
-  get speed(){return this.practice?31:Math.min(31,18.5+this.distance/95);}
+  get speed(){return Math.min(31,18.5+this.distance/95);}
   get highway(){return clamp((this.distance-this.highwayStart)/108,0,1);}
   pickup(i){
     if(i>=this.nextRainbow&&(i-this.lastRainbow>=55||Math.random()<.035)){
@@ -97,7 +93,7 @@ class Run {
   collect(type){
     if(type==='mushroom'){
       this.mushrooms++;this.score+=10;this.event('mushroom');
-      if(!this.practice&&this.score===highwayScore){
+      if(this.score===highwayScore){
         this.highwayStart=this.distance;
         // Match the next unseen 72 m scenery boundary; never swap a visible obstacle.
         this.cityEdge=58+Math.ceil(this.distance/72)*72;
