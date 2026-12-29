@@ -1,0 +1,128 @@
+const $=id=>document.getElementById(id);
+const canvas=$('world'),world=createScene(canvas),audio=createSound();
+const slots=document.querySelectorAll('.ammo svg'), meter=document.querySelector('#chase i'),gapText=document.querySelector('#chase strong');
+let mode='home',run,sound=true,best=0,touch,messageUntil=0;
+try { best=Number(localStorage.getItem('farm-score'))||0; sound=localStorage.getItem('farm-audio')!=='off'; } catch {}
+function save(key,value){try{localStorage.setItem('farm-'+key,value);}catch{}}
+function showSound(){
+  audio.setEnabled(sound);
+  $('sound').setAttribute('aria-pressed',String(sound));$('sound').setAttribute('aria-label',sound?'关闭音效':'开启音效');
+}
+function setMode(next){
+  mode=next;document.body.dataset.mode=mode;touch=null;
+  const dialog=mode!=='play'&&mode!=='home';
+  $('overlay').hidden=!dialog;
+  audio.setTrack(mode==='help'?'home':mode);
+  $('metric').textContent=run?(run.practice?'试跑':''):'最佳';$('score').textContent=run?run.score:best;
+  if(dialog){
+    $('instructions').hidden=mode==='over';$('results').hidden=mode!=='over';$('home').hidden=mode==='help';
+    $('heading').textContent={help:'玩法说明',pause:'游戏暂停',over:'被抓住了！'}[mode];
+    $('action').textContent={help:'返回主页',pause:'继续游戏',over:run?.practice?'再试一次':'再来一次'}[mode];
+    $('action').focus({preventScroll:true});
+  }else document.activeElement.blur();
+  draw();
+}
+function start(practice=false){
+  audio.unlock();run=new Run(eventFromRun,practice);messageUntil=0;setMode('play');updateHUD();
+  audio.play('start');audio.play('cluck');
+}
+function home(){run=null;setMode('home');}
+function notice(text,duration=1){$('notice').textContent=text;messageUntil=run.time+duration;}
+function eventFromRun(event){
+  if(event!=='escaped')audio.play(event);
+  switch(event){
+    case 'jump':audio.play('cluck');break;
+    case 'egg':if(run.chase)notice('快发射鸡蛋！');break;
+    case 'empty':notice('先捡鸡蛋！',.65);break;
+    case 'rainbow':notice('彩虹巨蛋！连发冲刺！',1.3);break;
+    case 'highway':notice('前方进入公路！',1.8);break;
+    case 'shot':notice('鸡蛋发射！',flight);break;
+    case 'hit':audio.play('scold');notice('击退农场主！');break;
+    case 'bump':audio.play('shout');audio.play('cluck');notice(run.eggs?'快发射鸡蛋！':'再撞就被抓！');break;
+    case 'escaped':notice('甩掉农场主！');break;
+    case 'jet':notice('喷气背包！');break;
+    case 'basket':notice('竹篮吸蘑菇！');break;
+    case 'caught':{
+      audio.play('scold');const record=!run.practice&&run.score>best;
+      if(record){best=run.score;save('score',best);}
+      document.querySelector('#results b').textContent=`${run.score} 分`;
+      const result=run.practice?'公路试跑':record?'新纪录！':'最佳 '+best+' 分';
+      document.querySelector('#results p').textContent=`${result} · ${Math.floor(run.distance)} 米 · 击退 ${run.hits} 次`;
+      setMode('over');break;
+    }
+  }
+}
+function text(el,value){if(el.textContent!==value)el.textContent=value;}
+function updateHUD(){
+  text($('score'),String(run.score));$('chase').hidden=!run.chase;
+  if(run.chase){text(gapText,Math.ceil(run.chase)+' 秒');meter.style.width=run.chase/chaseTime*100+'%';}
+  text($('jet'),run.jet?'喷气背包 '+Math.ceil(run.jet)+' 秒':'');
+  text($('basket'),run.basket?'竹篮 '+Math.ceil(run.basket)+' 秒':'');
+  text($('rainbow'),run.burst?'彩虹冲刺 '+Math.ceil(run.burst)+' 秒':'');
+  $('warning').hidden=!run.crossing;
+  if(run.crossing)text($('warning'),run.crossing.side===1?'骑手从右侧来！避开中道':'骑手从左侧来！避开中道');
+  $('fire').classList.toggle('ready',run.eggs>0&&!run.shot&&!run.burst);
+  text($('ammoCount'),run.burst?'自动连发':`发射 ×${run.eggs}`);
+  $('fire').classList.toggle('firing',run.shot>0);
+  slots.forEach((slot,i)=>slot.classList.toggle('full',i<run.eggs));
+  if(run.time>=messageUntil)text($('notice'),'');
+}
+$('start').onclick=()=>start();$('practice').onclick=()=>start(true);$('home').onclick=home;
+$('help').onclick=()=>setMode('help');$('pause').onclick=()=>setMode('pause');
+$('action').onclick=()=>mode==='over'?start(run.practice):mode==='pause'?setMode('play'):home();
+$('sound').onclick=()=>{sound=!sound;save('audio',sound?'on':'off');showSound();if(sound){audio.unlock();audio.play('cluck');}$('sound').blur();};
+function fire(){
+  if(mode!=='play')return;
+  run.input('fire');updateHUD();$('fire').blur();
+}
+$('fire').onpointerdown=e=>{if(e.button===0){e.preventDefault();fire();}};
+$('fire').onclick=e=>{if(e.detail===0)fire();};
+const bindings={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down',Space:'fire'};
+window.addEventListener('keydown',e=>{
+  if(e.altKey||e.ctrlKey||e.metaKey||e.repeat)return;
+  if(e.code==='Escape'||e.code==='KeyP'){
+    if(mode==='play')setMode('pause');else if(mode==='pause')setMode('play');else if(mode==='help')home();
+  }else if(mode==='home'&&['Enter','Space'].includes(e.code)&&e.target.tagName!=='BUTTON'){
+    e.preventDefault();start();
+  }else if(mode==='play'&&bindings[e.code]){
+    e.preventDefault();
+    if(e.code==='Space')fire();else run.input(bindings[e.code]);
+  }
+});
+canvas.onpointerdown=e=>{
+  if(mode!=='play'||!e.isPrimary)return;
+  canvas.setPointerCapture(e.pointerId);touch={x:e.clientX,y:e.clientY,id:e.pointerId};
+};
+function swipe(e){
+  if(!touch||touch.id!==e.pointerId)return;
+  const dx=e.clientX-touch.x,dy=e.clientY-touch.y;
+  if(Math.max(Math.abs(dx),Math.abs(dy))<Math.min(32,innerWidth*.055))return;
+  run.input(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up'));touch=null;
+}
+canvas.onpointermove=swipe;canvas.onpointerup=e=>{swipe(e);if(touch?.id===e.pointerId)touch=null;};
+canvas.onpointercancel=()=>{touch=null;};
+ document.addEventListener('visibilitychange',()=>{
+   if(document.hidden&&mode==='play')setMode('pause');
+   if(mode==='home'||mode==='help')audio.setTrack(document.hidden?'off':'home');
+ });
+let last=performance.now(),clock=0;
+function draw(){world.draw(run,clock);}
+function frame(now){
+  const dt=clamp((now-last)/1000,0,.08);last=now;
+  if(mode==='home'){clock+=dt;draw();}
+  if(mode==='play'){
+    let left=dt;
+    while(left>0&&mode==='play'){
+      const step=Math.min(left,1/60);run.tick(step);left-=step;
+    }
+    updateHUD();draw();
+  }
+  requestAnimationFrame(frame);
+}
+function layout(){world.resize();draw();}
+window.addEventListener('resize',layout);
+showSound();world.resize();home();
+function unlockMenu(){if(sound&&mode==='home')audio.unlock();}
+unlockMenu();
+for(const event of ['pointerdown','pointerup','keydown'])window.addEventListener(event,unlockMenu,{capture:true});
+requestAnimationFrame(frame);

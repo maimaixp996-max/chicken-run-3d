@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#5bccff">
+  <title>小鸡快跑！农场大逃亡</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-mode="home">
+  <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="cup" viewBox="0 0 48 48"><g stroke="#79370e" stroke-width="3" stroke-linejoin="round"><path d="M14 10H3Q3 25 17 24M34 10H45Q45 25 31 24" fill="none" stroke="#ffbd12" stroke-width="5"/><path fill="#ffad0b" d="M20 26h8v8l7 4v4H13v-4l7-4z"/><path fill="#ffd61e" d="M10 5H38Q38 30 24 31Q10 30 10 5Z"/></g><path fill="#fff8a0" d="M13 8h20v3H17l1 9Q14 17 13 8"/><path fill="#ed8400" d="m24 12 2.3 4.2 4.7.7-3.5 3.3.9 4.7-4.4-2.3-4.4 2.3.9-4.7-3.5-3.3 4.7-.7z"/></symbol>
+    <symbol id="speaker" viewBox="0 0 40 40"><path d="M5 15h7l10-9v28l-10-9H5Z" fill="currentColor"/><path d="M27 14q6 6 0 12M32 9q10 11 0 22" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="3.5"/></symbol>
+    <symbol id="playIcon" viewBox="0 0 36 40"><path d="M5 6Q5 1 10 4L32 17Q36 20 32 23L10 36Q5 39 5 34Z" stroke="#713310" fill="#fffdf1" stroke-width="4" stroke-linejoin="round"/></symbol>
+    <symbol id="egg" viewBox="0 0 36 44"><path d="M34 25C34 48 2 48 2 25 2 15 10 2 18 2S34 15 34 25" fill="#ffca38" stroke="#854224" stroke-width="3"/><ellipse fill="#fffac0" cx="12" cy="15" rx="4" ry="7" transform="rotate(28 12 15)"/></symbol>
+    <symbol id="arrow" viewBox="0 0 22 22"><path d="M11 19V3m-7 7 7-7 7 7" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </svg>
+  <canvas id="world" aria-label="小鸡快跑！农场大逃亡，三跑道追逐游戏"></canvas>
+  <noscript>请开启 JavaScript 后游玩。</noscript>
+  <header>
+    <div class="badge"><svg id="trophy"><use href="#cup"/></svg><svg id="shroom" viewBox="0 0 40 40"><rect x="10" y="15" width="20" height="22" rx="8" fill="#ffedbc" stroke="#521f10" stroke-width="3"/><path d="M2 19C2 -4 38 -4 38 19Q38 25 31 25H9Q2 25 2 19Z" stroke="#5d170e" stroke-width="3" fill="#ff4027"/><g fill="ivory"><circle cx="20" cy="11" r="5"/><circle cx="9" cy="17" r="3"/><circle cx="31" cy="17" r="3"/></g><path d="M16 27v4m8 -4v4" stroke="#421c0c" stroke-width="3"/></svg><span id="metric">最佳</span><b id="score">0</b>分</div>
+    <div class="tools">
+      <button id="practice"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 3h14l7 26H2z" fill="#375571"/><path d="M16 4v6m0 4v6m0 4v5" stroke="#fff6bf" stroke-width="3"/></svg>公路试跑</button>
+      <button class="round" id="sound" aria-label="关闭音效"><svg><use href="#speaker"/></svg></button>
+      <button class="round" id="help" aria-label="玩法说明">?</button>
+      <button class="round" id="pause" aria-label="暂停"><i></i></button>
+    </div>
+  </header>
+  <section id="intro">
+    <div class="title"><h1><span>小</span><span>鸡</span><span>快</span><span>跑</span></h1><div>农场大逃亡</div></div>
+    <button class="primary" id="start"><svg><use href="#playIcon"/></svg>开始游戏</button>
+    <div class="controls" id="guide">
+      <span><kbd class="left"><svg><use href="#arrow"/></svg></kbd><kbd class="right"><svg><use href="#arrow"/></svg></kbd>换道</span>
+      <span><kbd><svg><use href="#arrow"/></svg></kbd>跳跃</span>
+      <span><kbd class="down"><svg><use href="#arrow"/></svg></kbd>翻滚</span>
+      <span><kbd class="space">空格</kbd>发射鸡蛋</span>
+    </div>
+    <div class="mobile-hint">左右换道 · 上滑跳跃 · 下滑翻滚</div>
+  </section>
+  <section id="hud">
+    <div id="chase"><span>农场主追来了！</span><div><i></i></div><strong></strong></div>
+    <div id="powers"><span id="rainbow"></span><span id="jet"></span><span id="basket"></span></div>
+    <div id="warning" hidden></div>
+    <button id="fire" aria-label="发射鸡蛋"><div class="ammo"><svg><use href="#egg"/></svg><svg><use href="#egg"/></svg><svg><use href="#egg"/></svg></div><span id="ammoCount">发射 ×0</span><small>空格</small></button>
+    <output id="notice"></output>
+  </section>
+  <div id="overlay" hidden>
+    <section class="panel" role="dialog" aria-modal="true" aria-labelledby="heading">
+      <h1 id="heading"></h1>
+      <div id="instructions">
+        <p>左右换道躲车和行人<br>上跳越过草捆和路锥，下滚钻过低栏</p>
+        <p>每个蘑菇 10 分 · 竹篮吸蘑菇<br>喷气背包飞行 · 彩虹巨蛋连发冲刺</p>
+        <p>撞到障碍后，农场主会追你 6 秒<br>捡 1 枚<svg><use href="#egg"/></svg>就能反击，最多存 3 枚</p>
+        <p>8000 分进入公路，避开横穿的骑手<br>首页可直接试跑公路，不计入最佳纪录</p>
+        <p class="keys">方向键操作 · 空格发射</p>
+        <p class="touch">滑动操作 · 点击鸡蛋发射</p>
+      </div>
+      <div id="results"><b></b><p></p></div>
+      <button class="primary" id="action"></button>
+      <button id="home">返回主页</button>
+    </section>
+  </div>
+  <script src="three.min.js"></script>
+  <script src="city.js"></script>
+  <script src="farm.js"></script>
+  <script src="props.js"></script>
+  <script src="cast.js"></script>
+  <script src="calls.js"></script>
+  <script src="sound.js"></script>
+  <script src="run.js"></script>
+  <script src="scene.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
