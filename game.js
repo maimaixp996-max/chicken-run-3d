@@ -34,6 +34,7 @@ function showSound(){
 }
 function setMode(next){
   mode=next;document.body.dataset.mode=mode;touch=null;
+  if(mode==='play')lastTick=performance.now();
   const dialog=mode==='help'||mode==='pause'||mode==='over';
   $('overlay').hidden=!dialog;
   audio.setTrack(mode==='help'||mode==='wardrobe'?'home':mode);
@@ -47,7 +48,7 @@ function setMode(next){
   draw();
 }
 function start(practice=false){
-  audio.unlock();run=new Run(eventFromRun,practice);messageUntil=tipUntil=0;setMode('play');updateHUD();
+  audio.unlock();run=new Run(eventFromRun,practice);messageUntil=tipUntil=tickCredit=0;setMode('play');updateHUD();
   audio.play('start');audio.play('cluck');
 }
 function home(){run=null;setMode('home');}
@@ -93,26 +94,34 @@ function updateHUD(){
   if(run.time>=messageUntil)text($('notice'),'');
 }
 $('start').onclick=()=>start();$('practice').onclick=()=>start(true);$('home').onclick=home;
-$('help').onclick=()=>setMode('help');$('pause').onclick=()=>setMode('pause');
+function pause(){
+  advanceGame(performance.now());
+  if(mode==='play')setMode('pause');
+}
+$('help').onclick=()=>setMode('help');$('pause').onclick=pause;
 $('action').onclick=()=>mode==='over'?start(run.practice):mode==='pause'?setMode('play'):home();
 $('sound').onclick=()=>{sound=!sound;save('audio',sound?'on':'off');showSound();if(sound){audio.unlock();audio.play('cluck');}$('sound').blur();};
-function fire(){
+function control(action){
   if(mode!=='play')return;
-  run.input('fire');updateHUD();$('fire').blur();
+  // Resolve elapsed time before applying input, including between slow frames.
+  advanceGame(performance.now());
+  if(mode!=='play')return;
+  run.input(action);
+  if(action==='fire'){updateHUD();$('fire').blur();}
 }
-$('fire').onpointerdown=e=>{if(e.button===0){e.preventDefault();fire();}};
-$('fire').onclick=e=>{if(e.detail===0)fire();};
+$('fire').onpointerdown=e=>{if(e.button===0){e.preventDefault();control('fire');}};
+$('fire').onclick=e=>{if(e.detail===0)control('fire');};
 const bindings={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down',Space:'fire'};
 window.addEventListener('keydown',e=>{
   if(e.altKey||e.ctrlKey||e.metaKey||e.repeat||$('shareDialog').open)return;
   if(mode==='wardrobe'){if(e.code==='Escape')wardrobe.close();return;}
   if(e.code==='Escape'||e.code==='KeyP'){
-    if(mode==='play')setMode('pause');else if(mode==='pause')setMode('play');else if(mode==='help')home();
+    if(mode==='play')pause();else if(mode==='pause')setMode('play');else if(mode==='help')home();
   }else if(mode==='home'&&['Enter','Space'].includes(e.code)&&e.target.tagName!=='BUTTON'){
     e.preventDefault();start();
   }else if(mode==='play'&&bindings[e.code]){
     e.preventDefault();
-    if(e.code==='Space')fire();else run.input(bindings[e.code]);
+    control(bindings[e.code]);
   }
 });
 canvas.onpointerdown=e=>{
@@ -123,7 +132,7 @@ function swipe(e){
   if(!touch||touch.id!==e.pointerId)return;
   const dx=e.clientX-touch.x,dy=e.clientY-touch.y;
   if(Math.max(Math.abs(dx),Math.abs(dy))<Math.min(32,innerWidth*.055))return;
-  run.input(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up'));touch=null;
+  control(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up'));touch=null;
 }
 canvas.onpointermove=swipe;canvas.onpointerup=e=>{swipe(e);if(touch?.id===e.pointerId)touch=null;};
 canvas.onpointercancel=()=>{touch=null;};
@@ -131,17 +140,25 @@ canvas.onpointercancel=()=>{touch=null;};
    if(document.hidden&&mode==='play')setMode('pause');
    if(!run)audio.setTrack(document.hidden?'off':'home');
  });
-let last=performance.now(),clock=0;
+let last=performance.now(),clock=0,lastTick=0,tickCredit=0;
+// One fixed simulation step costs 1000 units; carry fractions across frames.
+const tickRate=60;
+function advanceGame(now){
+  if(now<=lastTick)return;
+  tickCredit+=(now-lastTick)*tickRate;
+  lastTick=now;
+  while(tickCredit>=1000&&mode==='play'){
+    tickCredit-=1000;
+    run.tick(1/tickRate);
+  }
+}
 function draw(){if(mode==='wardrobe')wardrobe.draw(clock);else world.draw(run,clock);}
 function frame(now){
-  const dt=clamp((now-last)/1000,0,.08);last=now;
-  if(mode==='home'||mode==='wardrobe'){clock+=dt;draw();}
+  if(mode==='home'||mode==='wardrobe'){clock+=Math.min(.08,(now-last)/1000);draw();}
+  last=now;
   if(mode==='play'){
-    let left=dt*(tip.hidden?1:.58);
-    while(left>0&&mode==='play'){
-      const step=Math.min(left,1/60);run.tick(step);left-=step;
-    }
-    updateHUD();draw();
+    advanceGame(now);
+    if(mode==='play'){updateHUD();draw();}
   }
   requestAnimationFrame(frame);
 }
