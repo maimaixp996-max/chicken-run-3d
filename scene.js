@@ -9,7 +9,7 @@ function createScene(canvas){
   sun.shadow.normalBias=.03;sun.shadow.bias=-.00025;
   scene.add(sun,sun.target,new T.HemisphereLight(0xfff9ff,0xffd2ad,1.94));
   scene.fog=new T.Fog(0xfff2cb,18,64);
-  const {model,move,cityProps}=createFarm(T,scene),props=Object.assign(createProps(model),cityProps),cast=createCast();
+  const {model,move,courseProps}=createFarm(T,scene),props=Object.assign(createProps(model),courseProps),cast=createCast();
   const {chicken,farmer}=cast;
   scene.add(chicken,farmer);
   for(const actor of [chicken,farmer])actor.traverse(m=>{if(m.isMesh)m.castShadow=true;});
@@ -20,6 +20,7 @@ function createScene(canvas){
     }
   });
   sky.children.forEach(m=>m.castShadow=false);scene.add(sky);
+  const indoorBackdrop=new T.Color(0xfff2cb);
   const glowMap=document.createElement('canvas');glowMap.width=glowMap.height=128;
   const g=glowMap.getContext('2d'),light=g.createRadialGradient(64,64,0,64,64,64);
   light.addColorStop(0,'#fffdea');light.addColorStop(.34,'#fff065dc');
@@ -27,6 +28,8 @@ function createScene(canvas){
   g.fillStyle=light;g.fillRect(0,0,128,128);
   const glow=new T.SpriteMaterial({map:new T.CanvasTexture(glowMap),transparent:true,blending:T.AdditiveBlending,depthWrite:false});
   const halo=new T.Sprite(glow);halo.position.y=.56;halo.scale.set(2.6,2.8,1);props.egg.add(halo);
+  const feastGlow=new T.Sprite(glow);feastGlow.position.set(0,.61,-.38);
+  feastGlow.scale.set(3.1,2.8,1);props.turkey.add(feastGlow);
   const colors=[0xff305b,0xff8c0d,0xffec18,0x21ef87,0x27bcff,0x8458ff,0xff52df];
   const aura=new T.Group();aura.position.y=.56;
   const auraMap=document.createElement('canvas');auraMap.width=auraMap.height=128;
@@ -67,8 +70,12 @@ function createScene(canvas){
       obj.traverse(part=>{if(part.isMesh)part.material=fade?fading:part.userData.surface;});
       obj.userData.faded=fade;
     }
-    obj.visible=true;obj.position.set(x,y,z);obj.scale.setScalar(scale);obj.rotation.y=angle;
+    obj.visible=true;obj.position.set(x,y,z);obj.scale.setScalar(scale);obj.rotation.set(0,angle,0);
     if(type==='crossing')pedalCyclist(obj,x*Math.sign(angle));
+    if(type==='fountain')flowWater(obj,elapsed);
+    if(type==='glass'||type==='pigeons'||type==='scooters')animatePlaza(obj,type,elapsed,-z);
+    if(type==='chef')animateChef(obj,elapsed,-z);
+    return obj;
   }
   const ball=new T.SphereGeometry(1,14,9);
   const projectile=new T.Mesh(props.egg.children[0].geometry,props.egg.children[0].material);
@@ -109,11 +116,51 @@ function createScene(canvas){
       egg.rotation.x=10*p;egg.scale.setScalar(.59*(1-p*.36));
     }
   }
+  function throwHeight(p){return .35+(1-p)*1.56+7.7*p*(1-p);}
   function obstacle(o,d,fade){
-    if(o.type==='crossing'){
-      place('zebra',0,0,-d);
-      place('crossing',laneAt(o,d)*lane,0,-d,1,-o.side*Math.PI/2,fade);
+    if(lateral(o.type)){
+      if(o.type==='crossing')place('zebra',0,0,-d);
+      else if(d>0)place('target',0,0,-d,1+.09*Math.sin(elapsed*15));
+      place(o.type,laneAt(o,d)*lane,0,-d,1,-o.side*Math.PI/2,fade);
+    }else if(o.type==='cart'){
+      const cart=place('cart',o.lane*lane,0,-d,1,0,fade);
+      // Mirror the shuttle so the passenger always sits next to the marked lane.
+      cart.scale.x=o.arm||1;
+      const remaining=d/(1+tractorSpeedRatio)+tractorLead;
+      for(const part of cart.children){
+        const side=part.userData.arm;
+        if(!side)continue;
+        const raised=side===1&&o.arm?clamp(Math.min((throwWarning-remaining)/13,(remaining-throwRelease+7)/7),0,1):0;
+        part.rotation.z=side*(.15+raised*2.14);
+      }
+    }else if(o.type==='litter'){
+      if(d>throwWarning)return;
+      const x=o.lane*lane;
+      if(d>0)place('target',x,0,-d,1+.09*Math.sin(elapsed*15));
+      if(d>throwRelease){
+        const a=.15+2.14*clamp((throwWarning-d)/13,0,1);
+        const vehicleZ=(d-tractorLead)*(1+tractorSpeedRatio);
+        const cup=place('litter',o.from*(lane-.82-.56*Math.sin(a)),1.54-.56*Math.cos(a),.59-vehicleZ,.72);
+        cup.rotation.set(0,0,0);
+      }else{
+        const p=clamp((throwRelease-d)/(throwRelease-throwLanding),0,1);
+        const startZ=(throwRelease-tractorLead)*(1+tractorSpeedRatio)-.59;
+        const reach=o.from*(lane-1.24),depth=startZ-throwRelease;
+        const cup=place('litter',reach*(1-p)+x*p,throwHeight(p),-d-depth*(1-p),.8+.28*p,0,fade);
+        cup.rotation.x=p*2*Math.PI;cup.rotation.z=o.from*(1-p)*.81;
+        if(p<1)for(let i=1;i<=5;i++){
+          const q=p-.049*i;
+          if(q<=0)break;
+          place('tossTrail',reach*(1-q)+x*q,throwHeight(q),-d-depth*(1-q),1-i*.15);
+        }
+      }
     }else place(o.type,o.lane*lane,0,-d,1,0,fade);
+  }
+  function knockAway(obj,t){
+    const p=(t-obj.launched)/.76,side=obj.sideOut;
+    const x=laneAt(obj,0)*lane+side*p*8;
+    const airborne=place(obj.type,x,15*p*(1-p),-p*6,1-p*.32,lateral(obj.type)?-obj.side*Math.PI/2:0);
+    airborne.rotation.z=-side*p*5;airborne.rotation.x=p*2;
   }
   function eggPath(out,r,p){
     const start=r.origin,endX=start.target?farmer.position.x:start.x*lane;
@@ -152,22 +199,25 @@ function createScene(canvas){
     const x=home?0:r.x*lane, y=home?0:r.height;
     const chasing=!home&&(r.chase>0||r.retreat>0);
     const boost=home?0:clamp(Math.min(r.burst,burstTime-r.burst)*3,0,1);
-    const fov=home?46:(portrait?60:54)+boost*6;
+    const growth=home?0:clamp(Math.min(giantTime-r.giant,r.giant)*3,0,1);
+    const fov=home?46:(portrait?60:54)+boost*6+growth*5;
     if(camera.fov!==fov||camera.aspect!==camera.lastAspect){camera.fov=fov;camera.lastAspect=aspect;camera.updateProjectionMatrix();}
-    const z=home?(portrait?clamp(4.23/aspect,7.6,11):6.5):clamp(4.45/aspect,6.35,12);
-    const height=home?3.12:(portrait?5.45:4.1);
+    const z=home?(portrait?clamp(4.23/aspect,7.6,11):6.5):clamp(4.45/aspect,6.35,12)+growth*2;
+    const height=home?3.12:(portrait?5.45:4.1)+growth*1.35;
+    const indoor=!home&&r.courseAt(r.distance).indoor;
+    sky.visible=!indoor;scene.background=indoor?indoorBackdrop:null;
     const lean=home?0:x*(portrait?.55:.27);
     camera.position.set(lean,height+air,z);
     camera.rotation.x=-Math.atan2(height,z)+Math.atan((home?.438:.51)*Math.tan(fov*Math.PI/360));
     camera.rotation.z=home?0:(r.lane-r.x)*.038+Math.sin(t*65)*r.stumble*.03;
     elapsed=t;
-    move(home?4:r.distance,home?0:r.highway,home?Infinity:r.cityEdge);
+    move(home?4:r.distance,r);
     wheelTravel=home?0:r.distance*tractorSpeedRatio;
     glow.opacity=.84+.16*Math.sin(t*5);
     lamps.opacity=.76+.19*Math.sin(t*12);
     for(const type in used)used[type]=0;
     chicken.position.set(x,y,0);chicken.rotation.y=home?Math.PI-.16:(r.x-r.lane)*.23;
-    chicken.rotation.z=home?0:(r.x-r.lane)*.13;chicken.scale.setScalar(home?1.18:1);
+    chicken.rotation.z=home?0:(r.x-r.lane)*.13;chicken.scale.setScalar(home?1.18:1+growth*1.26);
     farmer.visible=home||chasing;
     farmer.scale.setScalar(home||portrait?1:.75);
     if(home){
@@ -180,9 +230,10 @@ function createScene(canvas){
         const fade=r.retreat?Math.max(0,1-r.retreat/.74):Math.max(0,1-(chaseTime-r.chase)*2.75);
         farmer.position.set(r.farmerLane*lane*(portrait?.86:.72),0,(portrait?z*.61:3.92)+fade*3.2);farmer.rotation.y=0;
       }
+      for(const obj of r.flying)knockAway(obj,t);
       for(const obj of r.passed){
         const behind=-distanceTo(obj,r.distance);
-        if(behind<7||obj.type==='crossing')obstacle(obj,-behind,behind>.55&&Math.abs(laneAt(obj,-behind)-r.x)<.8);
+        if(behind<7||lateral(obj.type))obstacle(obj,-behind,behind>.55&&Math.abs(laneAt(obj,-behind)-r.x)<.8);
       }
       for(const obj of r.objects){
         if(obj.z-r.distance>60)break;
@@ -193,7 +244,8 @@ function createScene(canvas){
         const itemY=.32+air+Math.sin(phase)*.075+magnet*(y-air+.28)+Math.sin(magnet*Math.PI)*.65;
         const small=obj.type==='mushroom';
         const giant=obj.type==='rainbow';
-        place(obj.type,itemX,itemY,-d,giant?1.67:small?.78:1.12,giant?0:small?Math.sin(phase)*.24:Math.sin(t*3)*.52);
+        const size=giant?1.67:small?.78:obj.type==='turkey'?1.24:1.12;
+        place(obj.type,itemX,itemY,-d,size,giant?0:small?Math.sin(phase)*.24:Math.sin(t*3)*.52);
       }
     }
     pose.roll=!home&&r.roll?1-r.roll/rollTime:null;pose.air=y>.01;pose.jet=!home&&r.jet>0;

@@ -9,6 +9,7 @@ const itemGuide={
   egg:['鸡蛋','捡一枚就能向后发射，击退农场主。'],
   basket:['竹篮','自动吸来邻道的蘑菇，持续 9 秒。'],
   jet:['喷气背包','加速飞过障碍，持续 6.5 秒。'],
+  turkey:['感恩节火鸡','巨大化 7 秒，甩掉农场主，撞飞障碍！'],
   rainbow:['彩虹巨蛋','冲刺 5 秒，自动连发，不消耗鸡蛋！']
 };
 const discoveries=new Set();
@@ -43,6 +44,7 @@ function setMode(next){
     $('instructions').hidden=mode==='over';$('results').hidden=mode!=='over';$('home').hidden=mode==='help';
     $('heading').textContent={help:'玩法说明',pause:'游戏暂停',over:'被抓住了！'}[mode];
     $('action').textContent={help:'返回主页',pause:'继续游戏',over:'再来一次'}[mode];
+    $('resultRank').hidden=mode!=='over';
     $('action').focus({preventScroll:true});
   }else document.activeElement.blur();
   draw();
@@ -60,7 +62,8 @@ function eventFromRun(event){
     case 'egg':if(run.chase)notice('快发射鸡蛋！');break;
     case 'empty':notice('先捡鸡蛋！',.65);break;
     case 'rainbow':notice('彩虹巨蛋！连发冲刺！',1.3);break;
-    case 'highway':notice('前方进入公路！',1.8);break;
+    case 'turkey':notice('感恩节火鸡！巨大化！',1.25);break;
+    case 'transition':notice(`前方进入${courses[run.stage].name}！`,1.8);break;
     case 'shot':notice('鸡蛋发射！',flight);break;
     case 'hit':audio.play('scold');notice('击退农场主！');break;
     case 'bump':audio.play('shout');audio.play('cluck');notice(run.eggs?'快发射鸡蛋！':'再撞就被抓！');break;
@@ -73,7 +76,9 @@ function eventFromRun(event){
       document.querySelector('#results b').textContent=`${run.score} 分`;
       const result=record?'新纪录！':'最佳 '+best+' 分';
       document.querySelector('#results p').textContent=`${result} · ${Math.floor(run.distance)} 米 · 击退 ${run.hits} 次`;
-      setMode('over');break;
+      setMode('over');
+      leaderboard.finish(run.score);
+      break;
     }
   }
 }
@@ -85,8 +90,15 @@ function updateHUD(){
   text($('jet'),run.jet?'喷气背包 '+Math.ceil(run.jet)+' 秒':'');
   text($('basket'),run.basket?'竹篮 '+Math.ceil(run.basket)+' 秒':'');
   text($('rainbow'),run.burst?'彩虹冲刺 '+Math.ceil(run.burst)+' 秒':'');
-  $('warning').hidden=!run.crossing;
-  if(run.crossing)text($('warning'),run.crossing.side===1?'骑手从右侧来！避开中道':'骑手从左侧来！避开中道');
+  text($('giant'),run.giant?'巨大化 '+Math.ceil(run.giant)+' 秒':'');
+  $('warning').hidden=!run.crossing&&!run.litter;
+  $('notice').hidden=!!(run.litter||run.crossing);
+  if(run.litter)text($('warning'),run.litter.from===1?'饮料杯！走左道或跳跃':'饮料杯！走右道或跳跃');
+  else if(run.crossing){
+    const {type,side}=run.crossing;
+    const who=type==='scooters'?'滑板车队':type==='chef'?'挥刀厨师':'骑手';
+    text($('warning'),`${who}从${side===1?'右':'左'}侧来！避开中道`);
+  }
   $('fire').classList.toggle('ready',run.eggs>0&&!run.shot&&!run.burst);
   text($('ammoCount'),run.burst?'自动连发':`发射 ×${run.eggs}`);
   $('fire').classList.toggle('firing',run.shot>0);
@@ -113,7 +125,7 @@ $('fire').onpointerdown=e=>{if(e.button===0){e.preventDefault();control('fire');
 $('fire').onclick=e=>{if(e.detail===0)control('fire');};
 const bindings={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down',Space:'fire'};
 window.addEventListener('keydown',e=>{
-  if(e.altKey||e.ctrlKey||e.metaKey||e.repeat||$('shareDialog').open)return;
+  if(e.altKey||e.ctrlKey||e.metaKey||e.repeat||document.querySelector('dialog[open]'))return;
   if(mode==='wardrobe'){if(e.code==='Escape')wardrobe.close();return;}
   if(e.code==='Escape'||e.code==='KeyP'){
     if(mode==='play')pause();else if(mode==='pause')setMode('play');else if(mode==='help')home();

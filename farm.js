@@ -95,11 +95,24 @@ function createFarm(T,scene){
       }
     }
   });
-  farm.children.forEach(m=>{m.castShadow=false;});
-  const chunks=[farm,farm.clone()];scene.add(...chunks);
-  const city=createCity(model);
-  city.street.children.forEach(m=>{m.castShadow=false;});
-  const streets=[city.street,city.street.clone()];scene.add(...streets);
+  const city=createCity(model),garden=createPark(model),square=createPlaza(model),kitchen=createKitchen(model);
+  const scenery=[farm,city.street,garden.park,square.plaza,kitchen.kitchen].map(chunk=>{
+    chunk.traverse(m=>{m.castShadow=false;});
+    const pair=[chunk,chunk.clone()];scene.add(...pair);return pair;
+  });
+  // Inlaid paving and tiled floors continue across the 72 m chunk seams.
+  for(const stage of [3,4]){
+    const inlay=model(b=>{
+      const kitchen=stage===4;
+      for(let row=0;row<48;row++)for(let col=-3;col<=3;col++){
+        const tone=kitchen?0x53a3a9:0xc19071;
+        const alt=(row+col)%2===0;
+        if(alt||!kitchen)b(alt?tone:0xdba989,col*1.12,.012,row*1.5-35.25,1.074,.006,1.445);
+      }
+    });
+    inlay.children[0].castShadow=false;
+    scenery[stage][0].add(inlay);scenery[stage][1].add(inlay.clone());
+  }
   const road=model((b,o)=>{
     b(0xf5aa54,0,-.15,0,8.2,.3,36);
     for(const side of [-1,1]){
@@ -118,31 +131,48 @@ function createFarm(T,scene){
     [0xf5aa54,0x495263],[0xda813d,0xffbf21],[0xe99a48,0x414957],
     [0xffdd8c,0xfffdec],[0xe29145,0x465060],[0xffc76b,0x515966]
   ]);
+  const parkPath=new Map([
+    [0xf5aa54,0xe8b49e],[0xda813d,0xb56a5c],[0xe99a48,0xdb9c85],
+    [0xffdd8c,0xffefd1],[0xe29145,0xd99887],[0xffc76b,0xffd1af]
+  ]);
+  const plazaTiles=new Map([
+    [0xf5aa54,0xf7dfba],[0xda813d,0x924729],[0xe99a48,0xb67749],
+    [0xffdd8c,0xffebae],[0xe29145,0xc19071],[0xffc76b,0xdba989]
+  ]);
+  const kitchenTiles=new Map([
+    [0xf5aa54,0xe9eee1],[0xda813d,0x2b7078],[0xe99a48,0x6bada0],
+    [0xffdd8c,0xffcd4a],[0xe29145,0xd6e6d9],[0xffc76b,0xfaf8df]
+  ]);
   const paint=road.children.map(mesh=>{
-    const start=mesh.instanceColor.array.slice(),finish=start.slice();
-    for(let i=0;i<mesh.count;i++){
-      mesh.getColorAt(i,color);color.setHex(asphalt.get(color.getHex())).toArray(finish,i*3);
-    }
-    return {start,finish};
+    const base=mesh.instanceColor.array.slice();
+    const palette=map=>{
+      const result=base.slice();
+      for(let i=0;i<mesh.count;i++){
+        mesh.getColorAt(i,color);color.setHex(map.get(color.getHex())).toArray(result,i*3);
+      }
+      return result;
+    };
+    return [base,palette(asphalt),palette(parkPath),palette(plazaTiles),palette(kitchenTiles)];
   });
-  let blend=0;
-  function move(distance,progress,edge){
-    const offset=distance%72;
+  let blend=1,lastStage=0;
+  function move(distance,run){
+    const offset=distance%72,stage=run?.stage??0,previous=run?.previous??0,progress=run?.progress??1;
     for(let i=0;i<2;i++){
-      const z=offset-22-i*72,urban=distance-z-36>=edge-.001;
-      chunks[i].visible=!urban;streets[i].visible=urban;
-      (urban?streets[i]:chunks[i]).position.z=z;
+      const z=offset-22-i*72;
+      const active=run&&distance-z-36<run.stageEdge-.001?previous:stage;
+      for(let j=0;j<scenery.length;j++)scenery[j][i].visible=j===active;
+      scenery[active][i].position.z=z;
     }
     for(let i=0;i<roads.length;i++){
       const strip=roads[i];strip.position.z=distance%36-6-36*i;
-      if(progress===blend)continue;
+      if(progress===blend&&stage===lastStage)continue;
       for(let j=0;j<strip.children.length;j++){
-        const {start,finish}=paint[j],attr=strip.children[j].instanceColor;
+        const start=paint[j][previous],finish=paint[j][stage],attr=strip.children[j].instanceColor;
         for(let k=0;k<start.length;k++)attr.array[k]=start[k]+progress*(finish[k]-start[k]);
         attr.needsUpdate=true;
       }
     }
-    blend=progress;
+    blend=progress;lastStage=stage;
   }
-  return {move,model,cityProps:city.props};
+  return {move,model,courseProps:{...city.props,...garden.props,...square.props,...kitchen.props}};
 }

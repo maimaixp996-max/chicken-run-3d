@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <meta name="theme-color" content="#5bccff">
   <title>小鸡快跑！农场大逃亡</title>
-  <link rel="stylesheet" href="style.css?v=release1">
+  <link rel="stylesheet" href="style.css?v=five1">
+  <link rel="stylesheet" href="lobby.css?v=five1">
 </head>
 <body data-mode="home">
   <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -27,6 +28,9 @@
   </header>
   <section id="intro">
     <div class="title"><h1><span>小</span><span>鸡</span><span>快</span><span>跑</span></h1><div>农场大逃亡</div></div>
+    <div class="shortcuts">
+      <button id="ranking"><svg><use href="#cup"/></svg>排行榜</button>
+    </div>
     <div class="extras">
       <button id="closet"><svg viewBox="0 0 48 48"><path d="m16 5-13 8 6 12 5-3v20h20V22l5 3 6-12-13-8Q24 19 16 5Z" fill="#62e3fa" stroke="#502712" stroke-width="3.2" stroke-linejoin="round"/><path d="M16 5Q24 25 32 5M14 36h20" fill="none" stroke="white" stroke-width="3"/></svg>换装间</button>
       <button id="share"><svg viewBox="0 0 48 48"><path d="M11 34Q12 15 28 14V5L45 21 28 35V25Q17 25 11 34Z" fill="#ffd641" stroke="#502712" stroke-width="3.2" stroke-linejoin="round"/><path d="M5 17V41H36V36" fill="none" stroke="#502712" stroke-width="4" stroke-linejoin="round"/></svg><span>分享得新装</span></button>
@@ -42,7 +46,7 @@
   </section>
   <section id="hud">
     <div id="chase"><span>农场主追来了！</span><div><i></i></div><strong></strong></div>
-    <div id="powers"><span id="rainbow"></span><span id="jet"></span><span id="basket"></span></div>
+    <div id="powers"><span id="giant"></span><span id="rainbow"></span><span id="jet"></span><span id="basket"></span></div>
     <div id="warning" hidden></div>
     <button id="fire" aria-label="发射鸡蛋"><div class="ammo"><svg><use href="#egg"/></svg><svg><use href="#egg"/></svg><svg><use href="#egg"/></svg></div><span id="ammoCount">发射 ×0</span><small>空格</small></button>
     <output id="notice"></output>
@@ -61,6 +65,14 @@
       <div class="wardrobeActions"><button id="exitCloset">返回主页</button><button class="primary" id="wear"></button></div>
     </div>
   </section>
+  <dialog id="board" class="panel lobby">
+    <h1>排行榜</h1>
+    <form id="playerForm"><label>昵称 <input id="nickname" required maxlength="12" autocomplete="off"></label><button>保存</button></form>
+    <div id="myRank" role="status"></div>
+    <div id="rows" tabindex="0"></div>
+    <small id="rankSource">本机服务 · 个人最高分前 50 名</small>
+    <div class="lobbyActions"><button id="refreshRank">刷新</button><button class="leave">返回</button></div>
+  </dialog>
   <dialog id="shareDialog" class="panel">
     <h1>分享游戏</h1><p id="shareInfo"></p>
     <input id="link" type="text" readonly aria-label="游戏链接">
@@ -72,30 +84,35 @@
     <section class="panel" role="dialog" aria-modal="true" aria-labelledby="heading">
       <h1 id="heading"></h1>
       <div id="instructions">
-        <p>左右换道躲车和行人<br>上跳越过草捆和路锥，下滚钻过低栏</p>
-        <p>每个蘑菇 10 分 · 竹篮吸蘑菇<br>喷气背包飞行 · 彩虹巨蛋连发冲刺</p>
+        <p>换道躲开车辆、滑板车队和厨师<br>上跳越过鸽群和面包篮，下滚钻过玻璃和吊锅架</p>
+        <p>每个蘑菇 10 分 · 竹篮吸蘑菇<br>喷气背包飞行 · 彩虹巨蛋连发冲刺<br>厨房里的感恩节火鸡能让你巨大化 7 秒</p>
         <p>撞到障碍后，农场主会追你 6 秒<br>捡 1 枚<svg><use href="#egg"/></svg>就能反击，最多存 3 枚</p>
-        <p>8000 分进入公路，避开横穿的骑手</p>
+        <p>每 6500 分切换场景，厨房之后回到农场<br>农场 → 公路 → 公园 → 广场 → 厨房</p>
         <p class="keys">方向键操作 · 空格发射</p>
         <p class="touch">滑动操作 · 点击鸡蛋发射</p>
       </div>
       <div id="results"><b></b><p></p></div>
       <button class="primary" id="action"></button>
+      <button id="resultRank" hidden>查看排行榜</button>
       <button id="home">返回主页</button>
     </section>
   </div>
   <script src="three.min.js"></script>
   <script src="city.js"></script>
-  <script src="farm.js"></script>
+  <script src="park.js?v=five1"></script>
+  <script src="plaza.js?v=five1"></script>
+  <script src="kitchen.js?v=five1"></script>
+  <script src="farm.js?v=five1"></script>
   <script src="props.js"></script>
   <script src="stage-outfits.js?v=wardrobe1"></script>
   <script src="farm-outfits.js?v=wardrobe1"></script>
   <script src="cast.js?v=wardrobe1"></script>
   <script src="calls.js"></script>
-  <script src="sound.js"></script>
-  <script src="run.js?v=release1"></script>
-  <script src="scene.js?v=wardrobe1"></script>
-  <script src="game.js?v=release1"></script>
+  <script src="sound.js?v=five1"></script>
+  <script src="run.js?v=five1"></script>
+  <script src="scene.js?v=five1"></script>
+  <script src="game.js?v=five1"></script>
   <script src="wardrobe.js?v=wardrobe1"></script>
+  <script src="lobby.js?v=five1"></script>
 </body>
 </html>

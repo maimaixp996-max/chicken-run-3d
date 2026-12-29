@@ -291,6 +291,14 @@ function createSound() {
         note(effects, t + .075, 'sine', 880, 880, .48, .16);
         note(effects, t + .079, 'sine', 1765, 1765, .32, .051);
         break;
+      case 'turkey':
+        note(effects,t,'bass',90,495,.57,.32);
+        flourish(startNotes,.083,'reed',.48,.19);
+        break;
+      case 'smash':
+        note(effects,t,'bass',260,52,.21,.32);
+        rush(effects,t,680,2400,.19,.21);
+        break;
       case 'rainbow':
         flourish(rainbowNotes,.055,'reed',.28,.18);
         rush(effects,t,300,3200,.6,.24,.07);
@@ -299,7 +307,20 @@ function createSound() {
         note(effects,t,'sine',420,117,.13,.13);
         rush(effects,t,600,1800,.095,.087);
         break;
-      case 'highway':
+      case 'scooters':
+      case 'crossing':
+        note(effects,t,'sine',1450,1410,.34,.16);
+        note(effects,t+.14,'sine',1850,1810,.42,.12);
+        break;
+      case 'chef':
+        note(effects,t,'triangle',420,800,.18,.16);
+        note(effects,t+.18,'triangle',440,880,.2,.16);
+        break;
+      case 'chop':
+        rush(effects,t,3200,420,.17,.26);
+        note(effects,t+.04,'bass',168,59,.2,.2);
+        break;
+      case 'transition':
         flourish(startNotes,.095,'reed',.5,.16);
         break;
       case 'empty':
